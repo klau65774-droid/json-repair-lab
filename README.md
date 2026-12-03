@@ -4,7 +4,7 @@ English | [中文](README.zh.md)
 
 **Auditable LLM JSON Repair, Schema-Guided Semantic Healing, Monotonic SSE Streaming & DoS/Redaction Workbench.**
 
-Built as a backward-compatible runtime upgrade and full-stack observability workbench on top of upstream [`mangiucugna/json_repair`](https://github.com/mangiucugna/json_repair) (`v0.64.9`, commit `10d9802`, MIT License). Every optimization is verified on **CPU-only local execution with zero paid LLM APIs**, benchmarked side-by-side against the bundled unmodified `v0.64.9` baseline across **1,676 real JSON Schemas** and **858 function-calling specs**.
+Built as a backward-compatible runtime upgrade and full-stack observability workbench on top of upstream [`mangiucugna/json_repair`](https://github.com/mangiucugna/json_repair) (`v0.64.9`, commit `36d7a6ed53e777b5a5b9017e33d35ea2af8b7c6e`, MIT License). Every optimization is verified on **CPU-only local execution with zero paid LLM APIs**, benchmarked side-by-side against the bundled unmodified `v0.64.9` baseline across **1,676 real JSON Schemas** and **858 function-calling specs**.
 
 ---
 
@@ -51,7 +51,7 @@ All benchmarks run locally on CPU against the bundled unmodified **`upstream_bas
 |---|---|---|---|
 | `Glaiveai2K` | 513 / 513 | **100.0%** | 10 / 10 Adversarial ReDoS Payloads Blocked |
 | `Github_easy` | 574 / 577 | **99.5%** | Rejects nested quantifiers (`(a+)+`), quantified alternations (`(a\|aa)+`), lookarounds, backrefs |
-| `Github_medium` | 563 / 586 | **96.1%** | Rejects only 26 patterns exceeding complexity safety bounds |
+| `Github_medium` | 563 / 586 | **96.1%** | 23 schemas rejected |
 | **Total** | **1,650 / 1,676** | **98.4%** | Up from **84.1%** (1,410 / 1,676) before structural ReDoS analyzer |
 
 ### 2. Tier 1: `epfl-dlab/JSONSchemaBench` Multi-Fault Repair (`N = 300`, 7 Compound Fault Classes)

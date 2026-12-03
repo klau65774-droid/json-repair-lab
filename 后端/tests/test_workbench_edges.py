@@ -1,14 +1,14 @@
 import json
-import sys
 from io import StringIO
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 
-from json_repair import baseline, repair_json, semantic_heal, streaming
-from json_repair.guard import AuditRedactor, BudgetExceededError, validate_budget
+from json_repair import baseline, repair_json, semantic_heal, streaming, validation
+from json_repair.guard import MAX_DEPTH, AuditRedactor, BudgetExceededError, validate_budget
 from json_repair.json_parser import JSONParser
-from json_repair.schema_repair import SchemaRepairer, _cached_root_validator, _check_schema
+from json_repair.schema_repair import SchemaDefinitionError, SchemaRepairer, _cached_root_validator, _check_schema
 from json_repair.semantic_heal import repair_and_heal
 from json_repair.streaming import StreamingJSONRepairer
 from json_repair.syntax import repair_syntax
@@ -245,17 +245,38 @@ def test_offline_validation_reports_nested_issues_and_limits_schema_size() -> No
     assert not validate_instance(1, {"type": "number", "description": "p" * 33_000})
     with pytest.raises(ValueError, match="Unsupported JSON Schema dialect"):
         validate_instance(1, {"$schema": "https://example.invalid/unknown", "type": "number"})
-    with pytest.raises(ValueError, match="supported reference depth"):
+    with pytest.raises(
+        SchemaDefinitionError, match=r"^Schema validation exceeded the supported reference depth\.$"
+    ) as error:
         validate_instance(1, {"$ref": "#"})
+    assert isinstance(error.value.__cause__, RecursionError)
 
-    deep: dict[str, Any] = {}
-    current = deep
-    for _ in range(sys.getrecursionlimit() + 50):
-        child: dict[str, Any] = {}
-        current["items"] = child
-        current = child
-    with pytest.raises(ValueError, match="supported recursion depth"):
-        validate_instance([], deep)
+
+def test_offline_validation_enforces_schema_depth_budget() -> None:
+    schema: dict[str, Any] = {}
+    for _ in range(MAX_DEPTH - 1):
+        schema = {"items": schema}
+    assert not validate_instance([], schema)
+
+    with pytest.raises(BudgetExceededError, match="max_depth budget exceeded") as error:
+        validate_instance([], {"items": schema})
+    assert error.value.code == "max_depth"
+    assert error.value.limit == MAX_DEPTH
+    assert error.value.observed == MAX_DEPTH + 1
+
+
+def test_offline_validation_normalizes_schema_serialization_recursion(monkeypatch: pytest.MonkeyPatch) -> None:
+    recursion_error = RecursionError()
+
+    def fail_serialization(*_args: object, **_kwargs: object) -> str:
+        raise recursion_error
+
+    monkeypatch.setattr(validation, "json", SimpleNamespace(dumps=fail_serialization))
+    with pytest.raises(
+        SchemaDefinitionError, match=r"^Input schema nesting exceeds the supported recursion depth\.$"
+    ) as error:
+        validate_instance([], {"type": "array"})
+    assert error.value.__cause__ is recursion_error
 
 
 def test_repaired_values_are_independent_of_cached_defaults() -> None:
